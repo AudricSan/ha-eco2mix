@@ -109,10 +109,12 @@ Un capteur n'est créé que si la zone publie la mesure correspondante.
 | Consommation (MW) | dernière valeur non vide de 当日実績 (5 min, sinon horaire) |
 | Prévision de consommation (MW) | 予測値 / 予想値 du créneau horaire courant |
 | Capacité de fourniture (MW) | 供給力 du créneau horaire courant |
-| Taux d'utilisation (%) | 使用率 de la dernière heure réalisée |
+| Taux d'utilisation (%) | 使用率 de la dernière heure réalisée ; attribut `hourly` : les 24 heures du jour (`start`, `utilization`, `demand`, `forecast`, `supply`, `actual`) |
 | Pic de consommation prévu (MW) | 予想最大電力 (+ créneau en attribut `slot`) |
 | Capacité de fourniture à la pointe (MW) | ピーク時供給力 |
 | Réserve à la pointe (%) | ピーク時予備率 |
+| Taux d'utilisation à la pointe (%) | 使用率ピーク時使用率 (valeur publiée, sinon prévu / capacité) |
+| Demain : taux à la pointe (%), pic prévu (MW), capacité à la pointe (MW), réserve à la pointe (%) | blocs 翌日 du CSV ; vides tant que la compagnie ne les a pas publiés |
 | Production solaire (MW) | 太陽光発電実績 (5 min) |
 | Production éolienne (MW) | 風力発電実績, **Tohoku uniquement** |
 

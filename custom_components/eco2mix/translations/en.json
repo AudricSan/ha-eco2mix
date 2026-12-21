@@ -120,6 +120,21 @@
       "jp_peak_reserve_margin": {
         "name": "Reserve margin at peak"
       },
+      "jp_peak_utilization": {
+        "name": "Utilization rate at peak"
+      },
+      "jp_tomorrow_peak_utilization": {
+        "name": "Utilization rate at peak tomorrow"
+      },
+      "jp_tomorrow_peak_forecast": {
+        "name": "Forecast peak demand tomorrow"
+      },
+      "jp_tomorrow_peak_supply_capacity": {
+        "name": "Supply capacity at peak tomorrow"
+      },
+      "jp_tomorrow_peak_reserve_margin": {
+        "name": "Reserve margin at peak tomorrow"
+      },
       "jp_solar": {
         "name": "Solar production"
       },

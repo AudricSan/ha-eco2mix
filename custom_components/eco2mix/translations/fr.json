@@ -120,6 +120,21 @@
       "jp_peak_reserve_margin": {
         "name": "Réserve à la pointe"
       },
+      "jp_peak_utilization": {
+        "name": "Taux d'utilisation à la pointe"
+      },
+      "jp_tomorrow_peak_utilization": {
+        "name": "Taux d'utilisation à la pointe demain"
+      },
+      "jp_tomorrow_peak_forecast": {
+        "name": "Pic de consommation prévu demain"
+      },
+      "jp_tomorrow_peak_supply_capacity": {
+        "name": "Capacité de fourniture à la pointe demain"
+      },
+      "jp_tomorrow_peak_reserve_margin": {
+        "name": "Réserve à la pointe demain"
+      },
       "jp_solar": {
         "name": "Production solaire"
       },

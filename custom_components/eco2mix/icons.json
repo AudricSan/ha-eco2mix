@@ -100,6 +100,21 @@
       "jp_peak_reserve_margin": {
         "default": "mdi:shield-check"
       },
+      "jp_peak_utilization": {
+        "default": "mdi:gauge-full"
+      },
+      "jp_tomorrow_peak_utilization": {
+        "default": "mdi:gauge-full"
+      },
+      "jp_tomorrow_peak_forecast": {
+        "default": "mdi:flash-alert"
+      },
+      "jp_tomorrow_peak_supply_capacity": {
+        "default": "mdi:transmission-tower"
+      },
+      "jp_tomorrow_peak_reserve_margin": {
+        "default": "mdi:shield-check"
+      },
       "jp_solar": {
         "default": "mdi:solar-power"
       },

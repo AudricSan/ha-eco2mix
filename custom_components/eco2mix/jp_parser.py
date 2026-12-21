@@ -11,7 +11,7 @@ variantes (« 予測値 » / « 予想値 », « 需要ピーク時… », colon
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import re
 import unicodedata
 from typing import Any
@@ -159,6 +159,56 @@ def _parse_five_min(header: list[str], rows: list[list[str]]) -> list[dict[str, 
     return out
 
 
+def _build_hourly(rows: list[dict[str, Any]], fallback_day: date | None) -> list[dict[str, Any]] | None:
+    """Les 24 heures du jour, au format exposé en attribut ``hourly``.
+
+    ``demand`` est la valeur réalisée (None tant que l'heure n'est pas écoulée,
+    une valeur <= 0 étant un remplissage) ; ``actual`` indique si elle existe.
+    Une heure absente du CSV est présente avec des valeurs None.
+    """
+    day = rows[0]["time"].date() if rows else fallback_day
+    if day is None:
+        return None
+    by_hour = {r["time"].hour: r for r in rows if r["time"].date() == day}
+    out: list[dict[str, Any]] = []
+    for hour in range(24):
+        row = by_hour.get(hour)
+        realised = row is not None and row["actual"] is not None and row["actual"] > 0
+        out.append(
+            {
+                "start": datetime(day.year, day.month, day.day, hour, tzinfo=JST).isoformat(),
+                "utilization": row["utilization"] if row else None,
+                "demand": row["actual"] if realised else None,
+                "forecast": row["forecast"] if row else None,
+                "supply": row["supply"] if row else None,
+                "actual": realised,
+            }
+        )
+    return out
+
+
+def _parse_usage_peak_block(block: list[list[str]]) -> dict[str, Any]:
+    """Bloc « 使用率ピーク時 » : créneau où le taux d'utilisation est maximal."""
+    header = block[0]
+    row = block[1] if len(block) > 1 else []
+    index = _last_usage_col(header)
+    slot = (_cell(row, _find_col(header, "時間帯")) or "").strip()
+    return {
+        "utilization": _num(_cell(row, index)) if index else None,
+        "slot": slot or None,
+    }
+
+
+def _peak_utilization_col(block: list[list[str]]) -> float | None:
+    """Colonne « …ピーク時使用率(%) » d'un bloc pic de demande (si publiée)."""
+    index = _last_usage_col(block[0])
+    row = block[1] if len(block) > 1 else []
+    return _num(_cell(row, index)) if index else None
+
+
+_TOMORROW_RE = re.compile(r"^翌日の?")
+
+
 def parse_denki_yoho(text: str) -> dict[str, Any]:
     """Analyse un CSV でんき予報 déjà décodé.
 
@@ -167,19 +217,26 @@ def parse_denki_yoho(text: str) -> dict[str, Any]:
     - ``available`` : ensemble des clés de capteurs que la zone publie
       (colonne/bloc présent, même si la valeur du moment est vide) ;
     - une clé par mesure (MW ou %), ``None`` si aucune valeur disponible ;
-    - ``<clé>_time`` / ``<clé>_slot`` : horodatage ou créneau associé.
+    - ``<clé>_time`` / ``<clé>_slot`` : horodatage ou créneau associé ;
+    - ``peak_utilization`` : taux publié au créneau 使用率ピーク時 (sinon calculé) ;
+    - ``tomorrow_peak_*`` (+ ``_slot``, ``_date``) : blocs « 翌日 » du CSV, sans
+      effet sur les clés du jour ;
+    - ``hourly`` : les 24 heures du jour (voir ``_build_hourly``), ou None.
     """
     updated, blocks = _split_blocks(text)
     available: set[str] = set()
     data: dict[str, Any] = {"updated": updated}
     hourly: list[dict[str, Any]] = []
     five_min: list[dict[str, Any]] = []
+    usage_peaks: dict[bool, dict[str, Any]] = {}  # clé : « est le lendemain »
+    demand_peak_use: dict[bool, float | None] = {}
 
     for block in blocks:
         header, rows = block[0], block[1:]
         first = header[0]
-        if first.startswith("翌日"):
-            continue  # blocs du lendemain : ignorés
+        tomorrow = bool(_TOMORROW_RE.match(first))
+        name = _TOMORROW_RE.sub("", first)
+        prefix = "tomorrow_" if tomorrow else ""
 
         if "DATE" in header and "TIME" in header:
             i_actual = _find_col(header, "当日実績", startswith=True)
@@ -199,18 +256,52 @@ def parse_denki_yoho(text: str) -> dict[str, Any]:
                 if _find_col(header, "風力発電実績") is not None:
                     available.add("wind")
                 five_min = _parse_five_min(header, rows)
-        elif first.startswith(("ピーク時供給力", "需要ピーク時供給力")):
+        elif name.startswith(("ピーク時供給力", "需要ピーク時供給力")):
             peak = _parse_peak_block(block)
-            available.update({"peak_supply_capacity", "peak_reserve_margin"})
-            data["peak_supply_capacity"] = peak["value"]
-            data["peak_supply_capacity_slot"] = peak["slot"]
-            data["peak_reserve_margin"] = peak["reserve_margin"]
-            data["peak_reserve_margin_slot"] = peak["slot"]
-        elif first.startswith(("予想最大電力", "需要ピーク時予想最大電力")):
+            keys = (f"{prefix}peak_supply_capacity", f"{prefix}peak_reserve_margin")
+            available.update(keys)
+            data[keys[0]] = peak["value"]
+            data[f"{keys[0]}_slot"] = peak["slot"]
+            data[keys[1]] = peak["reserve_margin"]
+            data[f"{keys[1]}_slot"] = peak["slot"]
+            demand_peak_use[tomorrow] = _peak_utilization_col(block)
+        elif name.startswith(("予想最大電力", "需要ピーク時予想最大電力")):
             peak = _parse_peak_block(block)
-            available.add("peak_forecast")
-            data["peak_forecast"] = peak["value"]
-            data["peak_forecast_slot"] = peak["slot"]
+            available.add(f"{prefix}peak_forecast")
+            data[f"{prefix}peak_forecast"] = peak["value"]
+            data[f"{prefix}peak_forecast_slot"] = peak["slot"]
+        elif name.startswith("使用率ピーク時供給力"):
+            usage_peaks[tomorrow] = _parse_usage_peak_block(block)
+
+    # --- pics : taux d'utilisation ---
+    # Valeur publiée dans le bloc « 使用率ピーク時 » (créneau du taux maximal) ;
+    # à défaut la colonne ピーク時使用率 du bloc pic de demande ; à défaut
+    # calculée (pic prévu / capacité x 100). Rien si aucune source n'existe.
+    for tomorrow in (False, True):
+        prefix = "tomorrow_" if tomorrow else ""
+        usage_peak = usage_peaks.get(tomorrow)
+        value: float | None = None
+        slot: str | None = None
+        if usage_peak is not None and usage_peak["utilization"] is not None:
+            value, slot = usage_peak["utilization"], usage_peak["slot"]
+        elif demand_peak_use.get(tomorrow) is not None:
+            value = demand_peak_use[tomorrow]
+            slot = data.get(f"{prefix}peak_supply_capacity_slot")
+        else:
+            forecast = data.get(f"{prefix}peak_forecast")
+            supply = data.get(f"{prefix}peak_supply_capacity")
+            if forecast is not None and supply:
+                value = round(forecast / supply * 100, 1)
+                slot = data.get(f"{prefix}peak_forecast_slot")
+        if value is not None or usage_peak is not None:
+            available.add(f"{prefix}peak_utilization")
+            data[f"{prefix}peak_utilization"] = value
+            data[f"{prefix}peak_utilization_slot"] = slot
+
+    # Date du lendemain : le CSV ne la porte pas, on la déduit de la mise à jour.
+    tomorrow_date = (updated + timedelta(days=1)).date() if updated else None
+    for key in [k for k in available if k.startswith("tomorrow_")]:
+        data[f"{key}_date"] = tomorrow_date
 
     # --- valeurs « courantes » ---
     # Une demande <= 0 est un remplissage (créneau pas encore publié), pas une mesure.
@@ -247,6 +338,8 @@ def parse_denki_yoho(text: str) -> dict[str, Any]:
         value = latest.get(key) if latest in five_valid else None
         data[key] = value
         data[f"{key}_time"] = latest["time"] if value is not None else None
+
+    data["hourly"] = _build_hourly(hourly, updated.date() if updated else None) if hourly else None
 
     data["available"] = available
     return data

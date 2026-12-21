@@ -42,6 +42,21 @@
       "jp_peak_reserve_margin": {
         "name": "ピーク時予備率"
       },
+      "jp_peak_utilization": {
+        "name": "使用率ピーク時使用率"
+      },
+      "jp_tomorrow_peak_utilization": {
+        "name": "翌日の使用率ピーク時使用率"
+      },
+      "jp_tomorrow_peak_forecast": {
+        "name": "翌日の予想最大電力"
+      },
+      "jp_tomorrow_peak_supply_capacity": {
+        "name": "翌日のピーク時供給力"
+      },
+      "jp_tomorrow_peak_reserve_margin": {
+        "name": "翌日のピーク時予備率"
+      },
       "jp_solar": {
         "name": "太陽光発電実績"
       },

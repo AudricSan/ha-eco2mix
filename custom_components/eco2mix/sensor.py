@@ -296,10 +296,27 @@ JAPAN_SENSOR_TYPES: tuple[JapanSensorEntityDescription, ...] = (
     _jp_mw("consumption", extra_attrs=("consumption_time",)),
     _jp_mw("forecast", extra_attrs=("forecast_time",)),
     _jp_mw("supply_capacity", extra_attrs=("supply_capacity_time",)),
-    _jp_pct("utilization", extra_attrs=("utilization_time",)),
+    _jp_pct("utilization", extra_attrs=("utilization_time", "hourly")),
     _jp_mw("peak_forecast", extra_attrs=("peak_forecast_slot",)),
     _jp_mw("peak_supply_capacity", extra_attrs=("peak_supply_capacity_slot",)),
     _jp_pct("peak_reserve_margin", extra_attrs=("peak_reserve_margin_slot",)),
+    _jp_pct("peak_utilization", extra_attrs=("peak_utilization_slot",)),
+    _jp_pct(
+        "tomorrow_peak_utilization",
+        extra_attrs=("tomorrow_peak_utilization_date", "tomorrow_peak_utilization_slot"),
+    ),
+    _jp_mw(
+        "tomorrow_peak_forecast",
+        extra_attrs=("tomorrow_peak_forecast_date", "tomorrow_peak_forecast_slot"),
+    ),
+    _jp_mw(
+        "tomorrow_peak_supply_capacity",
+        extra_attrs=("tomorrow_peak_supply_capacity_date", "tomorrow_peak_supply_capacity_slot"),
+    ),
+    _jp_pct(
+        "tomorrow_peak_reserve_margin",
+        extra_attrs=("tomorrow_peak_reserve_margin_date", "tomorrow_peak_reserve_margin_slot"),
+    ),
     _jp_mw("solar", extra_attrs=("solar_time",)),
     _jp_mw("wind", extra_attrs=("wind_time",)),
 )
@@ -322,6 +339,8 @@ class JapanSensor(CoordinatorEntity[JapanDataUpdateCoordinator], SensorEntity):
     """Capteur でんき予報 d'une zone japonaise."""
 
     _attr_has_entity_name = True
+    # Le tableau horaire (24 entrées) n'a pas à alourdir la base de l'historique.
+    _unrecorded_attributes = frozenset({"hourly"})
     entity_description: JapanSensorEntityDescription
 
     def __init__(
